@@ -1,3 +1,8 @@
+-- 2026.12.01 - V8.1.2
+
+- feat: Show the current server userid independently of leaderboard placement, and position it with `{userid}` in `tags.top-placement.format`. When TOP is hidden, the userid keeps its configured formatting
+- fix: Refresh clan tags during connection, player loading, spawn, and death so userid and placement tags are applied reliably
+
 -- 2026.11.21 - V8.1.1
 
 - fix: The "Halftime is disabled" warning showed at startup even when `mp_halftime` was on, because K4 checked it before `server.cfg` and the game mode configs had run. It is now checked at the first round of each match
