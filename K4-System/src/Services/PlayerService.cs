@@ -70,15 +70,30 @@ internal sealed class PlayerService(
 
 		try
 		{
-			if (controller is null || !controller.IsValid || controller.IsHLTV || controller.Connected != PlayerConnectedState.Connected)
+			if (controller is null)
 				return;
+
+			if (!controller.IsValid)
+			{
+				RetryTryLoad(controller, attempts);
+				return;
+			}
+
+			if (controller.IsHLTV)
+				return;
+
+			if (controller.Connected != PlayerConnectedState.Connected)
+			{
+				RetryTryLoad(controller, attempts);
+				return;
+			}
 
 			if (!controller.PlayerPawn.IsValid)
 			{
-				if (attempts > 0)
-					plugin.AddTimer(1.0f, () => gameThread.PostWorldUpdate(() => TryLoad(controller, attempts - 1)));
-				else
+				if (attempts <= 0)
 					logger.LogWarning("Player activation is waiting for a valid pawn for {PlayerName}.", controller.PlayerName);
+				else
+					RetryTryLoad(controller, attempts);
 				return;
 			}
 
@@ -112,11 +127,17 @@ internal sealed class PlayerService(
 		}
 		catch (Exception ex) when (GameState.IsEntitySystemUnavailable(ex))
 		{
-			if (attempts > 0)
-				plugin.AddTimer(1.0f, () => gameThread.PostWorldUpdate(() => TryLoad(controller, attempts - 1)));
+			if (attempts > 0 && controller is not null)
+				RetryTryLoad(controller, attempts);
 			else
 				logger.LogWarning("Player activation is waiting for the CS2 entity system: {ErrorMessage}", ex.Message);
 		}
+	}
+
+	private void RetryTryLoad(CCSPlayerController controller, int attempts)
+	{
+		if (attempts > 0)
+			plugin.AddTimer(1.0f, () => gameThread.PostWorldUpdate(() => TryLoad(controller, attempts - 1)));
 	}
 
 	private async Task LoadAsync(K4Player player, ulong steamId, string name)
@@ -193,6 +214,11 @@ internal sealed class PlayerService(
 		{
 			// Loading never announces a rank or backfills rewards; it only resumes unfinished ones.
 			ranks.RefreshRank(player, announce: false, allowRewards: false);
+			plugin.AddTimer(1.0f, () => gameThread.PostWorldUpdate(() =>
+			{
+				if (ReferenceEquals(players.Get(player.Controller), player))
+					ranks.RefreshClanTag(player);
+			}));
 			rewards?.ResumeStored(player);
 		}
 

@@ -585,6 +585,9 @@ public sealed class CustomIconSettings
 
 public sealed class TagSettings
 {
+	[JsonPropertyName("show-user-id")]
+	public bool ShowUserId { get; set; } = true;
+
 	[JsonPropertyName("rank-tags")]
 	public bool RankTags { get; set; }
 
@@ -611,7 +614,7 @@ public sealed class TopPlacementSettings
 	public int Max { get; set; } = 100;
 
 	[JsonPropertyName("format")]
-	public string Format { get; set; } = "TOP #{placement}";
+	public string Format { get; set; } = "TOP #{placement} {userid}";
 }
 
 public sealed class AdminTag

@@ -276,6 +276,7 @@ internal sealed class GameEvents(
 				return HookResult.Continue;
 
 			ranks?.RefreshRank(player, announce: false, allowRewards: true);
+			ScheduleClanTagRefresh(player, 1.0f);
 			playtime?.OnSpawn(player);
 			return HookResult.Continue;
 		});
@@ -292,6 +293,8 @@ internal sealed class GameEvents(
 			DeathActor? assister = Actor(@event.Assister);
 
 			ranks?.OnPlayerDeath(@event, victim, attacker, assister);
+			if (players.Get(@event.Userid) is K4Player deadPlayer)
+				ScheduleClanTagRefresh(deadPlayer);
 			stats?.OnPlayerDeath(@event, victim, attacker, assister);
 			bounty?.OnPlayerDeath(@event, victim, attacker);
 			duels?.OnPlayerDeath(victim, attacker, @event.Weapon, @event.Headshot, @event.Noscope);
@@ -387,6 +390,15 @@ internal sealed class GameEvents(
 
 		if (victim is DeathActor lost)
 			missions.CheckClutch(lost.Team, lost.Slot);
+	}
+
+	private void ScheduleClanTagRefresh(K4Player player, float delaySeconds = 0.1f)
+	{
+		plugin.AddTimer(delaySeconds, () => gameThread.PostWorldUpdate(() =>
+		{
+			if (ReferenceEquals(players.Get(player.Controller), player))
+				ranks?.RefreshClanTag(player);
+		}));
 	}
 
 	// ---------------------------------------------------------------- bomb and hostages

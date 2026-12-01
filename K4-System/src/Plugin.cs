@@ -27,7 +27,7 @@ public sealed class Plugin : BasePlugin
 
 	public override string ModuleAuthor => "K4ryuu; maintained by karola3vax";
 
-	public override string ModuleVersion => "8.1.1 " +
+	public override string ModuleVersion => "8.1.2 " +
 #if RELEASE
 		"(release)";
 #else
@@ -243,10 +243,10 @@ public sealed class Plugin : BasePlugin
 		scoreboard?.Start(hotReload);
 
 		Logger.LogInformation("K4-System {Version} loaded with {Database} storage.", ModuleVersion, store.DialectName);
+		playerService.QueueConnectedPlayersRefresh(0.1f);
 
 		if (hotReload)
 		{
-			playerService.QueueConnectedPlayersRefresh(0.1f);
 			AddTimer(2.0f, () => gameThread.PostWorldUpdate(game.TryUpdate));
 		}
 	}

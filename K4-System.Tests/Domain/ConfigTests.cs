@@ -93,6 +93,19 @@ public class ConfigTests
 	}
 
 	[Fact]
+	public void Tag_config_uses_the_top_format_and_keeps_custom_admin_tags()
+	{
+		ConfigLoadResult result = ConfigFile.Parse(
+			"""{"tags":{"rank-tags":false,"top-placement":{"enabled":true,"max":10,"format":"{userid} TOP {placement}"},"country":false,"admins":[{"permission":"@css/root","tag":"[Founder]","list-color":"red"}]}}""",
+			"test",
+			created: false);
+
+		Assert.Null(result.Error);
+		Assert.Equal("{userid} TOP {placement}", result.Config!.Tags.TopPlacement.Format);
+		Assert.Equal("[Founder]", Assert.Single(result.Config.Tags.Admins).Tag);
+	}
+
+	[Fact]
 	public void Template_documents_every_point_name_and_preset()
 	{
 		string template = ConfigFile.Template;

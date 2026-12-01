@@ -1,5 +1,7 @@
 namespace K4System.Services;
 
+using System.Globalization;
+using CounterStrikeSharp.API.Core;
 using K4System.Config;
 using K4System.Players;
 
@@ -15,7 +17,8 @@ internal sealed class ClanTagService(PluginConfig config, CountryLookup countrie
 		RankState? rank = player.Rank;
 		string? tag = null;
 		string? top = null;
-		bool hasTagSource = false;
+		bool showTop = settings.TopPlacement.Enabled && rank is not null && rank.TopPlacement != 0 && rank.TopPlacement <= settings.TopPlacement.Max;
+		bool hasTagSource = settings.ShowUserId && player.Controller.UserId.HasValue;
 
 		if (settings.RankTags && rank is not null)
 		{
@@ -36,13 +39,13 @@ internal sealed class ClanTagService(PluginConfig config, CountryLookup countrie
 			}
 		}
 
-		if (settings.TopPlacement.Enabled && rank is not null && rank.TopPlacement != 0 && rank.TopPlacement <= settings.TopPlacement.Max)
+		if (showTop && rank is not null)
 		{
-			top = settings.TopPlacement.Format.Replace("{placement}", rank.TopPlacement.ToString());
+			top = FormatTopPlacement(settings.TopPlacement.Format, rank.TopPlacement, settings.ShowUserId, player.Controller.UserId);
 			hasTagSource = true;
 		}
 
-		string combined = Compose(top, tag);
+		string combined = ComposeWithUserId(top, settings.TopPlacement.Format, settings.ShowUserId, player.Controller.UserId, tag);
 		int version = ++player.ClanTagVersion;
 
 		if (!settings.Country)
@@ -70,6 +73,67 @@ internal sealed class ClanTagService(PluginConfig config, CountryLookup countrie
 	internal static string Compose(params string?[] parts)
 		=> string.Join(" · ", parts.Select(Unwrap).Where(part => part.Length > 0));
 
+	internal static string ComposeWithUserId(string? top, string topFormat, bool showUserId, int? userId, string? tag)
+	{
+		string? userIdTag = top is null
+			? FormatUserIdOnly(topFormat, showUserId, userId)
+			: UserIdTag(showUserId, userId);
+		bool includedInTop = top is not null && userIdTag is not null && topFormat.Contains("{userid}", StringComparison.Ordinal);
+		if (top is null && userIdTag is not null)
+			return ComposeUserIdFallback(userIdTag, tag);
+
+		return Compose(top, includedInTop ? null : userIdTag, tag);
+	}
+
+	private static string ComposeUserIdFallback(string userIdTag, string? tag)
+	{
+		string unwrappedTag = Unwrap(tag);
+		return unwrappedTag.Length == 0 ? userIdTag : $"{userIdTag} · {unwrappedTag}";
+	}
+
+	internal static string? UserIdTag(bool enabled, int? userId)
+		=> enabled && userId is int id ? $"#{id.ToString(CultureInfo.InvariantCulture)}" : null;
+
+	internal static string? FormatUserIdOnly(string format, bool showUserId, int? userId)
+	{
+		string? replacement = UserIdTag(showUserId, userId);
+		if (replacement is null)
+			return null;
+
+		const string userIdPlaceholder = "{userid}";
+		const string placementPlaceholder = "{placement}";
+		int userIdIndex = format.IndexOf(userIdPlaceholder, StringComparison.Ordinal);
+		if (userIdIndex < 0)
+			return replacement;
+
+		int placementIndex = format.IndexOf(placementPlaceholder, StringComparison.Ordinal);
+		string userIdFormat;
+		if (placementIndex < 0)
+			userIdFormat = format;
+		else if (userIdIndex < placementIndex)
+		{
+			int end = userIdIndex + userIdPlaceholder.Length;
+			while (end < format.Length && format[end] is ']' or ')')
+				end++;
+			userIdFormat = format[..end];
+		}
+		else
+			userIdFormat = format[(placementIndex + placementPlaceholder.Length)..].Trim();
+
+		return userIdFormat
+			.Replace("#{userid}", replacement, StringComparison.Ordinal)
+			.Replace(userIdPlaceholder, replacement, StringComparison.Ordinal);
+	}
+
+	internal static string FormatTopPlacement(string format, int placement, bool showUserId, int? userId)
+	{
+		string replacement = UserIdTag(showUserId, userId) ?? string.Empty;
+		return format
+			.Replace("#{userid}", replacement, StringComparison.Ordinal)
+			.Replace("{userid}", replacement, StringComparison.Ordinal)
+			.Replace("{placement}", placement.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+	}
+
 	private static string Unwrap(string? part)
 	{
 		string text = part?.Trim() ?? string.Empty;
@@ -93,7 +157,7 @@ internal sealed class ClanTagService(PluginConfig config, CountryLookup countrie
 
 	private static void SetTag(K4Player player, string tag, int version)
 	{
-		if (player.ClanTagVersion != version || !player.IsValid || !player.IsHuman)
+		if (player.ClanTagVersion != version || !player.HasController || player.Controller.Connected != PlayerConnectedState.Connected || !player.IsHuman)
 			return;
 
 		if (player.ClanTag != tag)

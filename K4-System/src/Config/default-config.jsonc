@@ -185,11 +185,12 @@
 
   // Clan tags shown next to player names.
   "tags": {
+    "show-user-id": true, // Show the connected player's current server userid (the number shown by status) first
     "rank-tags": false, // Show the rank tag from ranks.jsonc
     "top-placement": {
       "enabled": true, // Show the leaderboard position for top players
       "max": 100, // Only for positions up to this number
-      "format": "TOP #{placement}"
+      "format": "TOP #{placement} {userid}" // Also accepts {userid}; move it anywhere, for example: "{userid} TOP #{placement}"
     },
     "country": false, // Add the country code. Needs GeoLite2-Country.mmdb beside K4-System.dll
     // Admin tags and !admins list colors. The first matching entry wins.
